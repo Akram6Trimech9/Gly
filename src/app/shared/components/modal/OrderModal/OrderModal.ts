@@ -10,15 +10,18 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule, DOCUMENT } from '@angular/common';
+import { LanguageService } from '../../../../core/services/language.service';
 
 export interface OrderProduct {
   name: string;
+  nameAr?: string;
   brand?: string;
   size?: string;
   price: number;
   oldPrice?: number;
   currency?: string;
   origin?: string;
+  originAr?: string;
   imageSrc: string;
   imageAlt?: string;
 }
@@ -28,6 +31,7 @@ export interface OrderFormData {
   lastName: string;
   phone: string;
   address: string;
+  region: string;
 }
 
 export interface OrderSubmitEvent {
@@ -46,17 +50,17 @@ export interface OrderSubmitEvent {
 export class OrderModalComponent implements OnDestroy {
 
   private readonly document = inject(DOCUMENT);
+  readonly lang = inject(LanguageService);
 
-  /* ── Inputs ── */
+  /* -- Inputs -- */
   @Input({ required: true }) product!: OrderProduct;
   @Input() shippingCost: number = 0;
-  @Input() shippingLabel: string = 'Gratuite';
 
-  /* ── Outputs ── */
+  /* -- Outputs -- */
   @Output() closed = new EventEmitter<void>();
   @Output() orderSubmitted = new EventEmitter<OrderSubmitEvent>();
 
-  /* ── Internal state ── */
+  /* -- Internal state -- */
   isSubmitted = signal(false);
 
   form: OrderFormData = {
@@ -64,11 +68,24 @@ export class OrderModalComponent implements OnDestroy {
     lastName: '',
     phone: '',
     address: '',
+    region: '',
   };
 
-  /* ── Computed helpers ── */
+  /* -- Computed helpers -- */
+  get t() {
+    return this.lang.translations;
+  }
+
+  get isRTL(): boolean {
+    return this.lang.isRTL;
+  }
+
   get currency(): string {
-    return this.product.currency ?? 'TND';
+    return this.t.currency;
+  }
+
+  get shippingLabel(): string {
+    return this.shippingCost === 0 ? this.t.freeShipping : `${this.shippingCost} ${this.currency}`;
   }
 
   get discount(): number | null {
@@ -85,11 +102,24 @@ export class OrderModalComponent implements OnDestroy {
       this.form.firstName.trim() &&
       this.form.lastName.trim() &&
       this.form.phone.trim() &&
-      this.form.address.trim()
+      this.form.address.trim() &&
+      this.form.region.trim()
     );
   }
 
-  /* ── Methods ── */
+  get regions() {
+    return this.lang.getRegions();
+  }
+
+  get productName(): string {
+    return this.isRTL && this.product.nameAr ? this.product.nameAr : this.product.name;
+  }
+
+  get productOrigin(): string {
+    return this.isRTL && this.product.originAr ? this.product.originAr : (this.product.origin || '');
+  }
+
+  /* -- Methods -- */
   onOverlayClick(event: MouseEvent): void {
     if ((event.target as HTMLElement).classList.contains('om-overlay')) {
       this.close();
@@ -110,7 +140,7 @@ export class OrderModalComponent implements OnDestroy {
   }
 
   private reset(): void {
-    this.form = { firstName: '', lastName: '', phone: '', address: '' };
+    this.form = { firstName: '', lastName: '', phone: '', address: '', region: '' };
     this.isSubmitted.set(false);
   }
 
